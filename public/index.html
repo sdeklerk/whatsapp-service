@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Sender</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #075e54 0%, #128c7e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 40px;
+            width: 100%;
+            max-width: 450px;
+        }
+
+        h1 {
+            color: #075e54;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 24px;
+        }
+
+        .status-bar {
+            background: #f0f0f0;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ccc;
+        }
+
+        .status-dot.ready { background: #25d366; }
+        .status-dot.awaiting_scan { background: #ffc107; }
+        .status-dot.initializing { background: #2196f3; }
+        .status-dot.disconnected { background: #f44336; }
+
+        .status-text {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .qr-container {
+            text-align: center;
+            margin-bottom: 24px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .qr-container.visible {
+            display: block;
+        }
+
+        .qr-container img {
+            max-width: 200px;
+        }
+
+        .qr-container p {
+            margin-top: 12px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #25d366;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #25d366;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #128c7e;
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+            margin-bottom: 16px;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .message {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-top: 16px;
+            font-size: 14px;
+        }
+
+        .message.success {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .message.error {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            display: none;
+        }
+
+        .file-label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 16px;
+            border: 2px dashed #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #666;
+        }
+
+        .file-label:hover {
+            border-color: #25d366;
+            color: #25d366;
+        }
+
+        .file-label.has-file {
+            border-color: #25d366;
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .file-preview {
+            margin-top: 12px;
+            text-align: center;
+            display: none;
+        }
+
+        .file-preview.visible {
+            display: block;
+        }
+
+        .file-preview img {
+            max-width: 100%;
+            max-height: 150px;
+            border-radius: 8px;
+        }
+
+        .file-preview .remove-btn {
+            margin-top: 8px;
+            padding: 6px 12px;
+            font-size: 12px;
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .file-preview .remove-btn:hover {
+            background: #d32f2f;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>WhatsApp Sender</h1>
+
+        <div class="status-bar">
+            <div class="status-dot" id="statusDot"></div>
+            <span class="status-text" id="statusText">Checking status...</span>
+        </div>
+
+        <div class="qr-container" id="qrContainer">
+            <img id="qrImage" src="" alt="QR Code">
+            <p>Scan this QR code with WhatsApp on your phone</p>
+        </div>
+
+        <button class="btn-secondary" id="initBtn" onclick="initClient()">
+            Connect WhatsApp
+        </button>
+
+        <form id="messageForm" onsubmit="sendMessage(event)">
+            <div class="form-group">
+                <label for="phone">Phone Number</label>
+                <input type="tel" id="phone" placeholder="e.g., 27638460836" required>
+            </div>
+
+            <div class="form-group">
+                <label for="message">Message</label>
+                <textarea id="message" placeholder="Type your message here..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Photo (optional)</label>
+                <div class="file-input-wrapper">
+                    <input type="file" id="photo" accept="image/*" onchange="handleFileSelect(event)">
+                    <label for="photo" class="file-label" id="fileLabel">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                        <span id="fileLabelText">Click to add a photo</span>
+                    </label>
+                    <div class="file-preview" id="filePreview">
+                        <img id="previewImage" src="" alt="Preview">
+                        <br>
+                        <button type="button" class="remove-btn" onclick="removeFile()">Remove</button>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="sendBtn" disabled>
+                Send Message
+            </button>
+        </form>
+
+        <div id="result" class="message hidden"></div>
+    </div>
+
+    <script>
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const qrContainer = document.getElementById('qrContainer');
+        const qrImage = document.getElementById('qrImage');
+        const initBtn = document.getElementById('initBtn');
+        const sendBtn = document.getElementById('sendBtn');
+        const result = document.getElementById('result');
+        const fileInput = document.getElementById('photo');
+        const fileLabel = document.getElementById('fileLabel');
+        const fileLabelText = document.getElementById('fileLabelText');
+        const filePreview = document.getElementById('filePreview');
+        const previewImage = document.getElementById('previewImage');
+
+        const statusMessages = {
+            disconnected: 'Not connected',
+            initializing: 'Initializing...',
+            awaiting_scan: 'Scan QR code to connect',
+            ready: 'Connected and ready'
+        };
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileLabel.classList.add('has-file');
+                fileLabelText.textContent = file.name;
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImage.src = e.target.result;
+                    filePreview.classList.add('visible');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function removeFile() {
+            fileInput.value = '';
+            fileLabel.classList.remove('has-file');
+            fileLabelText.textContent = 'Click to add a photo';
+            filePreview.classList.remove('visible');
+            previewImage.src = '';
+        }
+
+        async function checkStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+                updateStatus(data.status, data.qrCode);
+            } catch (e) {
+                updateStatus('disconnected');
+            }
+        }
+
+        function updateStatus(status, qrCode) {
+            statusDot.className = 'status-dot ' + status;
+            statusText.textContent = statusMessages[status] || status;
+
+            if (qrCode) {
+                qrImage.src = qrCode;
+                qrContainer.classList.add('visible');
+            } else {
+                qrContainer.classList.remove('visible');
+            }
+
+            sendBtn.disabled = status !== 'ready';
+            initBtn.textContent = status === 'ready' ? 'Connected' :
+                                  status === 'initializing' ? 'Connecting...' :
+                                  'Connect WhatsApp';
+            initBtn.disabled = status === 'initializing' || status === 'ready';
+        }
+
+        async function initClient() {
+            initBtn.disabled = true;
+            initBtn.textContent = 'Connecting...';
+
+            try {
+                await fetch('/api/init', { method: 'POST' });
+            } catch (e) {
+                showResult('Failed to initialize: ' + e.message, false);
+            }
+        }
+
+        async function sendMessage(e) {
+            e.preventDefault();
+
+            const phone = document.getElementById('phone').value;
+            const message = document.getElementById('message').value;
+            const photo = fileInput.files[0];
+
+            if (!message && !photo) {
+                showResult('Please enter a message or select a photo', false);
+                return;
+            }
+
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Sending...';
+
+            try {
+                const formData = new FormData();
+                formData.append('phoneNumber', phone);
+                formData.append('message', message);
+                if (photo) {
+                    formData.append('photo', photo);
+                }
+
+                const res = await fetch('/api/send', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await res.json();
+
+                if (data.success) {
+                    showResult('Message sent successfully!', true);
+                    document.getElementById('message').value = '';
+                    removeFile();
+                } else {
+                    showResult(data.error || 'Failed to send message', false);
+                }
+            } catch (e) {
+                showResult('Error: ' + e.message, false);
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Send Message';
+            }
+        }
+
+        function showResult(msg, success) {
+            result.textContent = msg;
+            result.className = 'message ' + (success ? 'success' : 'error');
+            result.classList.remove('hidden');
+
+            setTimeout(() => {
+                result.classList.add('hidden');
+            }, 5000);
+        }
+
+        // Check status every 2 seconds
+        checkStatus();
+        setInterval(checkStatus, 2000);
+    </script>
+</body>
+</html>
